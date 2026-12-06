@@ -24,7 +24,33 @@
     header { text-align: center; padding: 6px 0; border-bottom: 2px solid var(--accent-gold); }
     h1 { font-size: 1.2rem; color: var(--accent-gold); letter-spacing: 1px; }
 
-    .card-panel { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; padding: 12px; }
+    .card-panel { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; padding: 14px; }
+
+    /* 로비 캐릭터 미리보기 프로필 스타일 */
+    .lobby-char-preview {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+      background: rgba(0, 0, 0, 0.4);
+      border-radius: 8px;
+      border: 1px dashed var(--accent-gold);
+      margin-top: 4px;
+    }
+
+    .preview-avatar {
+      width: 90px;
+      height: 90px;
+      border-radius: 50%;
+      background-color: #fff;
+      border: 3px solid var(--accent-gold);
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.6);
+      transition: all 0.3s ease;
+    }
 
     /* 포커 테이블 뷰 */
     .poker-table {
@@ -52,7 +78,6 @@
       z-index: 2;
     }
 
-    /* 원형 포커 테이블 위 좌석 (최대 5인) */
     .seat {
       position: absolute;
       width: 90px;
@@ -84,8 +109,7 @@
       to { transform: scale(1.1); box-shadow: 0 0 15px #00e5ff; }
     }
 
-    /* 5인 좌석 배치 위치 */
-    .seat-0 { bottom: 10px; left: 50%; transform: translateX(-50%); } /* 나 */
+    .seat-0 { bottom: 10px; left: 50%; transform: translateX(-50%); }
     .seat-1 { bottom: 90px; left: 8px; }
     .seat-2 { top: 15px; left: 70px; }
     .seat-3 { top: 15px; right: 70px; }
@@ -95,11 +119,14 @@
     .mini-card { width: 20px; height: 28px; background: #fff; color: #000; font-size: 0.7rem; font-weight: bold; border-radius: 3px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 4px rgba(0,0,0,0.4); }
     .mini-card.hidden { background: repeating-linear-gradient(45deg, #1a1d28, #1a1d28 4px, #12141c 4px, #12141c 8px); color: transparent; border: 1px solid #444; }
 
-    /* 공통 버튼 */
     .btn { background: linear-gradient(135deg, #c59b27, #f3d068); color: #000; border: none; padding: 10px; border-radius: 6px; font-weight: bold; cursor: pointer; width: 100%; }
     .btn-secondary { background: var(--card-bg); color: #fff; border: 1px solid var(--border-color); }
     .btn-danger { background: var(--danger); color: #fff; border: none; }
     
+    .form-group { display: flex; flex-direction: column; gap: 4px; }
+    .form-group label { font-size: 0.8rem; color: var(--text-dim); }
+    .form-control { width: 100%; padding: 8px; background: #000; color: #fff; border: 1px solid var(--border-color); border-radius: 4px; font-size: 0.9rem; }
+
     .raise-controls { display: flex; gap: 4px; align-items: center; margin-top: 4px; width: 100%; }
     .raise-slider { flex: 1; }
 
@@ -115,12 +142,20 @@
     <p style="font-size: 0.7rem; color: var(--text-dim);">치이카와 포커 클럽 1vN</p>
   </header>
 
-  <!-- 로비 / 방 접속 및 캐릭터 선택 -->
+  <!-- 로비 화면 (이름, 캐릭터, 스킨, 사진 미리보기 추가) -->
   <div id="lobby-view" class="card-panel" style="display:flex; flex-direction:column; gap:10px;">
-    <h3>캐릭터 및 방 설정</h3>
-    <div>
-      <label style="font-size:0.8rem;">캐릭터 선택</label>
-      <select id="char-select" style="width:100%; padding:8px; background:#000; color:#fff; border-radius:4px; font-size:0.9rem;">
+    <h3>캐릭터 및 프로필 설정</h3>
+    
+    <!-- 1. 나의 이름 설정 -->
+    <div class="form-group">
+      <label>나의 이름 (닉네임)</label>
+      <input type="text" id="nick-input" class="form-control" placeholder="이름을 입력하세요 (예: 치이)" value="플레이어1">
+    </div>
+
+    <!-- 2. 캐릭터 선택 -->
+    <div class="form-group">
+      <label>캐릭터 선택</label>
+      <select id="char-select" class="form-control" onchange="onCharChange()">
         <option value="치이카와">치이카와</option>
         <option value="하치와레">하치와레</option>
         <option value="우사기">우사기</option>
@@ -128,14 +163,29 @@
         <option value="모몬가">모몬가</option>
       </select>
     </div>
-    <div>
-      <label style="font-size:0.8rem;">시작 칩 수</label>
-      <input type="number" id="init-chips" value="20" min="10" max="100" style="width:100%; padding:8px; background:#000; color:#fff; text-align:center;">
+
+    <!-- 3. 캐릭터별 스킨 목록 -->
+    <div class="form-group">
+      <label>캐릭터 스킨 선택</label>
+      <select id="skin-select" class="form-control" onchange="updateSkinPreview()">
+        <!-- JS에서 자선택된 캐릭터에 따라 동적으로 채워짐 -->
+      </select>
+    </div>
+
+    <!-- 4. 캐릭터 사진 등장 미리보기 영역 -->
+    <div class="lobby-char-preview">
+      <div id="preview-avatar" class="preview-avatar"></div>
+      <span id="preview-name" style="font-size:0.8rem; font-weight:bold; margin-top:6px; color:var(--accent-gold-bright);">치이카와 (기본 스킨)</span>
+    </div>
+
+    <div class="form-group">
+      <label>시작 칩 수</label>
+      <input type="number" id="init-chips" class="form-control" value="20" min="10" max="100" style="text-align:center;">
     </div>
 
     <button class="btn" onclick="createRoom()">호스트로 방 만들기 (최대 5인)</button>
     <hr style="border-color:var(--border-color);">
-    <input type="text" id="join-code" placeholder="초대 코드 입력" style="width:100%; padding:8px; background:#000; color:#fff; text-align:center;">
+    <input type="text" id="join-code" class="form-control" placeholder="초대 코드 입력" style="text-align:center;">
     <button class="btn btn-secondary" onclick="joinRoom()">초대 코드로 입장</button>
 
     <div id="room-info" class="hidden-element" style="text-align:center;">
@@ -145,10 +195,9 @@
     </div>
   </div>
 
-  <!-- 인게임 테이블 뷰 -->
+  <!-- 인게임 화면 -->
   <div id="game-view" class="card-panel hidden-element" style="display:flex; flex-direction:column; gap:8px;">
     
-    <!-- 포커 테이블 그래픽 뷰 -->
     <div class="poker-table">
       <div class="table-center-info">
         <div style="font-size:0.75rem; color:var(--text-dim);">한계숫자</div>
@@ -156,36 +205,53 @@
         <div style="font-size:0.75rem; color:#00e5ff; margin-top:2px;">POT: <span id="pot-chips">0</span></div>
       </div>
 
-      <!-- 플레이어 원형 5좌석 -->
       <div id="seats-container"></div>
     </div>
 
-    <!-- 턴 & 안내문 -->
     <div id="turn-indicator" style="text-align:center; font-weight:bold; color:var(--accent-gold-bright); font-size:0.85rem;">
       게임 준비 중...
     </div>
 
-    <!-- 내 정보 및 카드 합 요약 -->
     <div style="background:rgba(255,255,255,0.03); padding:8px; border-radius:6px; display:flex; justify-content:space-between; align-items:center;">
       <div>내 카드 합: <b id="my-sum" style="color:var(--accent-gold);">0</b></div>
       <div>보유 칩: <b id="my-chips" style="color:var(--accent-gold);">0</b></div>
     </div>
 
-    <!-- 액션 패널 -->
     <div id="action-panel" style="display:flex; flex-direction:column; gap:6px;"></div>
 
-    <!-- 로그 영역 -->
     <div id="game-log"></div>
   </div>
 </div>
 
 <script>
-  const CHAR_IMAGES = {
-    '하치와레': './하치와레_1.png',
-    '랏코': './랏코_1.png',
-    '모몬가': './모몬가_1.png',
-    '우사기': './우사기_1.png',
-    '치이카와': './치이카와_1.png'
+  /* 캐릭터 및 스킨 데이터 구조 (추후 스킨 추가 시 이 객체에 경로만 추가하면 됨) */
+  const CHAR_DATA = {
+    '치이카와': {
+      skins: [
+        { id: 'default', name: '기본 스킨', img: './치이카와_1.png' }
+        // 예시 추후 확장: { id: 'knight', name: '기사 스킨', img: './치이카와_기사.png' }
+      ]
+    },
+    '하치와레': {
+      skins: [
+        { id: 'default', name: '기본 스킨', img: './하치와레_1.png' }
+      ]
+    },
+    '우사기': {
+      skins: [
+        { id: 'default', name: '기본 스킨', img: './우사기_1.png' }
+      ]
+    },
+    '랏코': {
+      skins: [
+        { id: 'default', name: '기본 스킨', img: './랏코_1.png' }
+      ]
+    },
+    '모몬가': {
+      skins: [
+        { id: 'default', name: '기본 스킨', img: './모몬가_1.png' }
+      ]
+    }
   };
 
   let peer = null;
@@ -193,7 +259,10 @@
   let hostConn = null;
   let isHost = false;
   let myId = '';
+  
+  let myNickName = '플레이어1';
   let myChar = '치이카와';
+  let mySkinImg = './치이카와_1.png';
 
   let gameState = {
     limit: 0,
@@ -203,11 +272,52 @@
     turnIndex: 0,
     phase: 'INIT',
     currentBet: 0,
-    lastAggressorIdx: -1, // 베팅 라운드 기준점 (마지막으로 레이즈한 사람)
-    actedCount: 0         // 현재 베팅 단계에서 액션을 취한 횟수
+    actedCount: 0
   };
 
   const BASE_DECK = [7, 6,6, 5,5,5, 4,4,4,4, 3,3,3,3,3, 2,2,2,2,2,2, 1,1,1,1,1,1,1, -1,-1,-1,-1,-1,-1,-1,-1];
+
+  window.onload = () => {
+    onCharChange(); // 초기 스킨 목록 및 미리보기 렌더링
+  };
+
+  /* 로비 스킨 변경 및 사진 미리보기 렌더링 함수 */
+  function onCharChange() {
+    const charSelect = document.getElementById('char-select');
+    const skinSelect = document.getElementById('skin-select');
+    selectedChar = charSelect.value;
+
+    skinSelect.innerHTML = '';
+    const charObj = CHAR_DATA[selectedChar];
+
+    if (charObj && charObj.skins) {
+      charObj.skins.forEach((skin, idx) => {
+        const option = document.createElement('option');
+        option.value = skin.img;
+        option.innerText = skin.name;
+        skinSelect.appendChild(option);
+      });
+    }
+
+    updateSkinPreview();
+  }
+
+  function updateSkinPreview() {
+    const charSelect = document.getElementById('char-select');
+    const skinSelect = document.getElementById('skin-select');
+    const previewAvatar = document.getElementById('preview-avatar');
+    const previewName = document.getElementById('preview-name');
+
+    const selectedCharName = charSelect.value;
+    const selectedSkinImg = skinSelect.value;
+    const selectedSkinText = skinSelect.options[skinSelect.selectedIndex]?.text || '';
+
+    previewAvatar.style.backgroundImage = `url('${selectedSkinImg}')`;
+    previewName.innerText = `${selectedCharName} (${selectedSkinText})`;
+
+    myChar = selectedCharName;
+    mySkinImg = selectedSkinImg;
+  }
 
   function log(msg) {
     const logBox = document.getElementById('game-log');
@@ -217,7 +327,7 @@
 
   function createRoom() {
     isHost = true;
-    myChar = document.getElementById('char-select').value;
+    myNickName = document.getElementById('nick-input').value.trim() || 'P1';
     const code = Math.random().toString(36).substring(2, 8).toUpperCase();
     myId = 'P1';
 
@@ -228,12 +338,14 @@
       
       gameState.players.push({
         id: 'P1',
+        nickName: myNickName,
         charName: myChar,
+        skinImg: mySkinImg,
         chips: parseInt(document.getElementById('init-chips').value) || 20,
         cards: [], openIndex: -1, state: 'WAIT', bet: 0
       });
 
-      log(`방 생성 완료! 내 캐릭터: ${myChar}`);
+      log(`방 생성 완료! [${myNickName} / ${myChar}]`);
       updateWaitingStatus();
     });
 
@@ -258,7 +370,7 @@
 
   function joinRoom() {
     isHost = false;
-    myChar = document.getElementById('char-select').value;
+    myNickName = document.getElementById('nick-input').value.trim() || '플레이어';
     const code = document.getElementById('join-code').value.trim().toUpperCase();
     if (!code) return alert("코드를 입력하세요.");
 
@@ -266,7 +378,7 @@
     peer.on('open', () => {
       hostConn = peer.connect('htp5-' + code);
       hostConn.on('open', () => {
-        hostConn.send({ type: 'JOIN_REQ', charName: myChar });
+        hostConn.send({ type: 'JOIN_REQ', nickName: myNickName, charName: myChar, skinImg: mySkinImg });
       });
       hostConn.on('data', (data) => handleClientNetworkData(data));
     });
@@ -283,11 +395,13 @@
     if (data.type === 'JOIN_REQ') {
       gameState.players.push({
         id: senderRole,
+        nickName: data.nickName || senderRole,
         charName: data.charName,
+        skinImg: data.skinImg,
         chips: parseInt(document.getElementById('init-chips').value) || 20,
         cards: [], openIndex: -1, state: 'WAIT', bet: 0
       });
-      log(`${senderRole}(${data.charName}) 님이 참가하셨습니다.`);
+      log(`${data.nickName}(${data.charName}) 님이 참가하셨습니다.`);
       updateWaitingStatus();
       broadcastState();
     } else if (data.type === 'OPEN_SELECT') {
@@ -304,7 +418,7 @@
       myId = data.role;
       document.getElementById('lobby-view').classList.add('hidden-element');
       document.getElementById('game-view').classList.remove('hidden-element');
-      log(`게임장에 입장하였습니다! (내 역할: ${myId})`);
+      log(`게임장에 입장하였습니다! (닉네임: ${myNickName})`);
     } else if (data.type === 'STATE_UPDATE') {
       gameState = data.state;
       renderUI();
@@ -331,12 +445,11 @@
     const limit = Math.floor(Math.random() * 8) + 5;
 
     gameState.limit = limit;
-    gameState.pot = gameState.players.length; // 기본 앤티 1칩씩
+    gameState.pot = gameState.players.length;
     gameState.deck = shuffled;
     gameState.phase = 'OPEN_SELECT';
     gameState.turnIndex = 0;
     gameState.currentBet = 0;
-    gameState.lastAggressorIdx = -1;
     gameState.actedCount = 0;
 
     gameState.players.forEach(p => {
@@ -366,7 +479,6 @@
       gameState.phase = 'BET1';
       gameState.turnIndex = 0;
       gameState.currentBet = 0;
-      gameState.lastAggressorIdx = 0;
       gameState.actedCount = 0;
       gameState.players.forEach(p => p.bet = 0);
       broadcastLog("모두 공개 카드를 선택했습니다. 1차 베팅 시작!");
@@ -395,14 +507,14 @@
 
     if (action === 'FOLD') {
       actor.state = 'FOLDED';
-      broadcastLog(`${actor.id}(${actor.charName}) Fold.`);
+      broadcastLog(`${actor.nickName} Fold.`);
     } else if (action === 'CALL') {
       const diff = gameState.currentBet - actor.bet;
       const actual = Math.min(actor.chips, diff);
       actor.chips -= actual;
       actor.bet += actual;
       gameState.pot += actual;
-      broadcastLog(`${actor.id} Call (${actual} 칩).`);
+      broadcastLog(`${actor.nickName} Call (${actual} 칩).`);
     } else if (action === 'RAISE') {
       const raiseAmt = amount || 1;
       const totalNeed = (gameState.currentBet - actor.bet) + raiseAmt;
@@ -411,45 +523,37 @@
       actor.bet += actual;
       gameState.pot += actual;
       gameState.currentBet = actor.bet;
-      
-      // 레이즈 시 턴 돌림 기준점을 본인으로 갱신
-      gameState.lastAggressorIdx = actorIdx;
-      broadcastLog(`${actor.id} ${actual} 칩 Raise! (현재 베팅금액: ${gameState.currentBet})`);
+      broadcastLog(`${actor.nickName} ${actual} 칩 Raise! (현재 베팅액: ${gameState.currentBet})`);
     } else if (action === 'HIT') {
       const newCard = gameState.deck.pop();
       actor.cards.push(newCard);
-      broadcastLog(`${actor.id} Hit! 카드 획득`);
+      broadcastLog(`${actor.nickName} Hit! 카드 획득`);
       
       const sum = actor.cards.reduce((a, b) => a + b, 0);
       if (sum > gameState.limit) {
-        broadcastLog(`${actor.id} Bust! (${sum} > ${gameState.limit})`);
+        broadcastLog(`${actor.nickName} Bust! (${sum} > ${gameState.limit})`);
         actor.state = 'STAY';
       }
     } else if (action === 'STAY') {
       actor.state = 'STAY';
-      broadcastLog(`${actor.id} Stay.`);
+      broadcastLog(`${actor.nickName} Stay.`);
     }
 
-    nextTurn();
+    checkPhaseOrNextTurn();
     broadcastState();
   }
 
-  function nextTurn() {
+  function checkPhaseOrNextTurn() {
     const activePlayers = gameState.players.filter(p => p.state !== 'FOLDED');
     if (activePlayers.length <= 1) {
       evaluateWinner();
       return;
     }
 
-    // 1. BET1 또는 BET2 단계 베팅 완료 조건 검사
     if (gameState.phase === 'BET1' || gameState.phase === 'BET2') {
-      const playingSurvivors = gameState.players.filter(p => p.state !== 'FOLDED');
-      
-      // 베팅액 일치 여부 체크 (칩 부족 올인자 고려)
-      const isBetsMatched = playingSurvivors.every(p => p.bet === gameState.currentBet || p.chips === 0);
+      const isAllMatched = activePlayers.every(p => p.bet === gameState.currentBet || p.chips === 0);
 
-      // 모든 활성 플레이어가 최소 1번 이상 액션을 완료했고 베팅액이 맞춰진 경우 단계 전환
-      if (gameState.actedCount >= playingSurvivors.length && isBetsMatched) {
+      if (gameState.actedCount >= activePlayers.length && isAllMatched) {
         if (gameState.phase === 'BET1') {
           gameState.phase = 'HIT_STAY';
           gameState.turnIndex = 0;
@@ -464,12 +568,10 @@
       }
     }
 
-    // 2. HIT_STAY 단계 종료 조건 검사
     if (gameState.phase === 'HIT_STAY') {
       if (gameState.players.every(p => p.state === 'STAY' || p.state === 'FOLDED')) {
         gameState.phase = 'BET2';
         gameState.currentBet = 0;
-        gameState.lastAggressorIdx = 0;
         gameState.actedCount = 0;
         gameState.players.forEach(p => p.bet = 0);
         gameState.turnIndex = 0;
@@ -478,7 +580,6 @@
       }
     }
 
-    // 다음 순번 탐색 (Fold된 자 및 HIT_STAY에서 Stay한 자 건너뜀)
     let nextIdx = (gameState.turnIndex + 1) % gameState.players.length;
     let loopCount = 0;
 
@@ -516,7 +617,7 @@
     if (winners.length > 0) {
       const splitPot = Math.floor(gameState.pot / winners.length);
       winners.forEach(w => w.chips += splitPot);
-      broadcastLog(`🏆 승리: ${winners.map(w => w.id + '(' + w.charName + ')').join(', ')} (팟: ${gameState.pot} 칩)`);
+      broadcastLog(`🏆 승리: ${winners.map(w => w.nickName + '(' + w.charName + ')').join(', ')} (팟: ${gameState.pot} 칩)`);
     } else {
       broadcastLog("전원 Bust! 팟 칩이 승자 없이 처리됩니다.");
     }
@@ -524,7 +625,6 @@
     gameState.pot = 0;
   }
 
-  // 화면 UI 및 아바타 이미지 렌더링
   function renderUI() {
     document.getElementById('limit-num').innerText = gameState.limit || '?';
     document.getElementById('pot-chips').innerText = gameState.pot;
@@ -549,11 +649,9 @@
         cardsHtml += `<div class="mini-card ${isShow ? '' : 'hidden'}">${isShow ? c : ''}</div>`;
       });
 
-      const charImgUrl = CHAR_IMAGES[p.charName] || '';
-
       seatEl.innerHTML = `
-        <div class="seat-avatar" style="background-image: url('${charImgUrl}');"></div>
-        <div style="font-size:0.75rem; font-weight:bold; margin-top:2px;">${p.id} (${p.charName})</div>
+        <div class="seat-avatar" style="background-image: url('${p.skinImg}');"></div>
+        <div style="font-size:0.75rem; font-weight:bold; margin-top:2px;">${p.nickName}</div>
         <div style="color:var(--accent-gold); font-size:0.7rem;">칩:${p.chips}</div>
         <div class="seat-cards">${cardsHtml}</div>
       `;
@@ -565,7 +663,7 @@
     actionPanel.innerHTML = '';
 
     const isMyTurn = gameState.players[gameState.turnIndex]?.id === myId;
-    turnIndicator.innerText = isMyTurn ? "당신의 턴입니다!" : `${gameState.players[gameState.turnIndex]?.charName || '상대방'} 턴 진행 중...`;
+    turnIndicator.innerText = isMyTurn ? "당신의 턴입니다!" : `${gameState.players[gameState.turnIndex]?.nickName || '상대방'} 턴 진행 중...`;
 
     if (gameState.phase === 'OPEN_SELECT') {
       if (me && me.openIndex === -1) {
