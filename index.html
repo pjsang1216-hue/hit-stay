@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>데블스 플랜: 히트 올 스테이 (치이카와 포커)</title>
+  <title>데블스 플랜: 히트 오어 스테이 (치이카와 포커)</title>
   <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
   <style>
     :root {
@@ -48,7 +48,7 @@
     .form-group label { font-size: 0.8rem; color: var(--text-dim); }
     .form-control { width: 100%; padding: 8px; background: #000; color: #fff; border: 1px solid var(--border-color); border-radius: 4px; font-size: 0.9rem; }
 
-    /* 포커 테이블 레이아웃 (개선된 카지노 스타일) */
+    /* 포커 테이블 레이아웃 */
     .poker-table-board {
       position: relative;
       width: 100%;
@@ -99,46 +99,46 @@
       display: flex;
       align-items: center;
       gap: 8px;
-      background: rgba(0, 0, 0, 0.55);
+      background: rgba(0, 0, 0, 0.65);
       padding: 6px 10px;
       border-radius: 10px;
       border: 1px solid var(--border-color);
       transition: all 0.3s ease;
-      max-width: 240px;
+      max-width: 280px;
     }
     .player-seat-box.turn-now {
       border-color: #00e5ff;
       box-shadow: 0 0 12px #00e5ff;
-      background: rgba(0, 229, 255, 0.15);
+      background: rgba(0, 229, 255, 0.2);
     }
 
     .player-profile {
       display: flex;
       flex-direction: column;
       align-items: center;
-      min-width: 54px;
+      min-width: 56px;
     }
     .player-avatar {
-      width: 46px; height: 46px; border-radius: 50%; background-color: #fff;
+      width: 48px; height: 48px; border-radius: 50%; background-color: #fff;
       border: 2px solid var(--accent-gold); background-size: cover; background-position: center;
     }
     .player-name { font-size: 0.75rem; font-weight: bold; color: #fff; margin-top: 2px; text-align: center; white-space: nowrap; }
     .player-chips { font-size: 0.7rem; color: var(--accent-gold); font-weight: bold; }
 
-    /* 본인의 패가 올라가는 공간 (HIT 할수록 오른쪽으로 추가됨) */
+    /* 본인 및 타인의 패 (카드 식별 사이즈 확대) */
     .player-hand-cards {
       display: flex;
-      gap: 3px;
+      gap: 4px;
       flex-wrap: nowrap;
       overflow-x: auto;
-      max-width: 150px;
+      max-width: 190px;
       padding: 2px 0;
     }
     .card-item {
-      width: 26px; height: 38px; background: #ffffff; color: #111;
-      font-size: 0.85rem; font-weight: bold; border-radius: 4px;
+      width: 34px; height: 48px; background: #ffffff; color: #111;
+      font-size: 1.15rem; font-weight: bold; border-radius: 4px;
       display: flex; align-items: center; justify-content: center;
-      box-shadow: 0 2px 5px rgba(0,0,0,0.5); border: 1px solid #ccc;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.6); border: 1px solid #ccc;
       flex-shrink: 0;
     }
     .card-item.hidden {
@@ -146,13 +146,35 @@
       color: transparent; border: 1px solid #444;
     }
 
-    /* 5인 좌석 위치 고정 (테이블 배치) */
-    .seat-pos-0 { bottom: 15px; left: 50%; transform: translateX(-50%); flex-direction: column; } /* 나 (하단) */
-    .seat-pos-0 .player-hand-cards { max-width: 280px; }
+    /* 본인 좌석(하단) 패 크기 더욱 강조 */
+    .seat-pos-0 .card-item {
+      width: 38px; height: 54px; font-size: 1.3rem;
+    }
+    .seat-pos-0 { bottom: 12px; left: 50%; transform: translateX(-50%); flex-direction: column; }
+    .seat-pos-0 .player-hand-cards { max-width: 340px; }
     .seat-pos-1 { bottom: 100px; left: 10px; }
     .seat-pos-2 { top: 60px; left: 20px; }
     .seat-pos-3 { top: 60px; right: 20px; flex-direction: row-reverse; }
     .seat-pos-4 { bottom: 100px; right: 10px; flex-direction: row-reverse; }
+
+    /* 공개 카드 선택 시 전용 큰 카드 버튼 */
+    .select-card-btn {
+      background: linear-gradient(135deg, #2a2e3d, #161922);
+      color: var(--accent-gold-bright);
+      border: 2px solid var(--accent-gold);
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-size: 1.4rem;
+      font-weight: bold;
+      cursor: pointer;
+      flex: 1;
+      transition: all 0.2s ease;
+    }
+    .select-card-btn:hover {
+      background: var(--accent-gold);
+      color: #000;
+      transform: translateY(-2px);
+    }
 
     /* 버튼 스타일 */
     .btn { background: linear-gradient(135deg, #c59b27, #f3d068); color: #000; border: none; padding: 10px; border-radius: 6px; font-weight: bold; cursor: pointer; width: 100%; }
@@ -169,7 +191,7 @@
 
 <div class="container">
   <header>
-    <h1>HIT ALL STAY (5-PLAYERS)</h1>
+    <h1>HIT OR STAY (5-PLAYERS)</h1>
     <p style="font-size: 0.7rem; color: var(--text-dim);">치이카와 포커 클럽 1vN</p>
   </header>
 
@@ -248,8 +270,8 @@
 
     <!-- 내 상태 요약 -->
     <div style="background:rgba(255,255,255,0.03); padding:8px; border-radius:6px; display:flex; justify-content:space-between; align-items:center;">
-      <div>내 카드 합: <b id="my-sum" style="color:var(--accent-gold);">0</b></div>
-      <div>보유 칩: <b id="my-chips" style="color:var(--accent-gold);">0</b></div>
+      <div>내 카드 합: <b id="my-sum" style="color:var(--accent-gold); font-size:1.1rem;">0</b></div>
+      <div>보유 칩: <b id="my-chips" style="color:var(--accent-gold); font-size:1.1rem;">0</b></div>
     </div>
 
     <!-- 하단 액션 제어 패널 -->
@@ -661,7 +683,7 @@
     gameState.pot = 0;
   }
 
-  /* UI 렌더링 (포커 카지노 스타일 적용) */
+  /* UI 렌더링 */
   function renderUI() {
     document.getElementById('limit-num').innerText = gameState.limit || '?';
     document.getElementById('pot-chips').innerText = gameState.pot;
@@ -706,10 +728,11 @@
 
     if (gameState.phase === 'OPEN_SELECT') {
       if (me && me.openIndex === -1) {
-        turnIndicator.innerText = "공개할 카드를 클릭하세요!";
-        let btnHtml = '<div style="display:flex; gap:4px;">';
+        turnIndicator.innerText = "공개할 카드를 선택하세요!";
+        let btnHtml = '<div style="display:flex; gap:8px; justify-content:center;">';
         me.cards.forEach((c, i) => {
-          btnHtml += `<button class="btn btn-secondary" onclick="selectOpenCard(${i})">${i+1}번 카드 (${c}) 공개</button>`;
+          // [개선사항 3] '1번 카드' 같은 문구 제거 후 실체 카드 숫자 값만 표기
+          btnHtml += `<button class="select-card-btn" onclick="selectOpenCard(${i})">${c}</button>`;
         });
         btnHtml += '</div>';
         actionPanel.innerHTML = btnHtml;
