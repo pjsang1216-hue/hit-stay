@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>데블스 플랜: 히트 올 스테이 (1v1 Online)</title>
+  <!-- PeerJS 스크립트 경로 수정 -->
+  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+  <style>
+    :root {
+      --bg-color: #0b0d12;
+      --card-bg: #161922;
+      --accent-gold: #d4af37;
+      --accent-gold-bright: #fff0aa;
+      --text-main: #f0f0f0;
+      --text-dim: #8a8f9d;
+      --danger: #ff4d4d;
+      --success: #4cd964;
+      --border-color: #2a2e3d;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 12px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    header {
+      text-align: center;
+      padding: 10px 0;
+      border-bottom: 2px solid var(--accent-gold);
+    }
+
+    h1 {
+      font-size: 1.3rem;
+      letter-spacing: 2px;
+      color: var(--accent-gold);
+      text-transform: uppercase;
+    }
+
+    .card-panel {
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    #lobby-view {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .btn {
+      background: linear-gradient(135deg, #c59b27, #f3d068);
+      color: #000;
+      border: none;
+      padding: 12px;
+      border-radius: 8px;
+      font-weight: bold;
+      font-size: 1rem;
+      cursor: pointer;
+      width: 100%;
+    }
+
+    .btn-secondary {
+      background: var(--card-bg);
+      color: var(--text-main);
+      border: 1px solid var(--border-color);
+    }
+
+    input[type="text"], input[type="number"] {
+      width: 100%;
+      padding: 10px;
+      background: #000;
+      border: 1px solid var(--border-color);
+      color: #fff;
+      border-radius: 6px;
+      font-size: 1rem;
+      text-align: center;
+    }
+
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #11141d;
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--accent-gold);
+    }
+
+    .limit-badge {
+      font-size: 1.1rem;
+      font-weight: bold;
+      color: var(--accent-gold-bright);
+    }
+
+    .pot-info {
+      color: #00e5ff;
+      font-weight: bold;
+    }
+
+    .player-section {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 10px;
+      background: rgba(255, 255, 255, 0.02);
+      border-radius: 8px;
+    }
+
+    .player-section.active {
+      border: 1px solid var(--accent-gold);
+    }
+
+    .cards-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      min-height: 60px;
+    }
+
+    .p-card {
+      width: 44px;
+      height: 60px;
+      background: #222634;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.1rem;
+      font-weight: bold;
+    }
+
+    .p-card.hidden {
+      background: repeating-linear-gradient(45deg, #1a1d28, #1a1d28 5px, #12141c 5px, #12141c 10px);
+      color: transparent;
+    }
+
+    .p-card.selectable {
+      border: 2px solid var(--accent-gold);
+      cursor: pointer;
+      animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+      100% { transform: scale(1); }
+    }
+
+    .actions-panel {
+      display: flex;
+      gap: 8px;
+    }
+
+    .chip-count {
+      color: var(--accent-gold);
+      font-weight: bold;
+    }
+
+    #game-log {
+      height: 90px;
+      overflow-y: auto;
+      font-size: 0.8rem;
+      color: var(--text-dim);
+      background: #08090c;
+      padding: 8px;
+      border-radius: 6px;
+    }
+
+    .hidden-element {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <h1>HIT ALL STAY</h1>
+    <p style="font-size: 0.75rem; color: var(--text-dim); margin-top:4px;">1v1 Online Battle</p>
+  </header>
+
+  <!-- 로비 화면 -->
+  <div id="lobby-view" class="card-panel">
+    <h3>게임 연결</h3>
+    <div>
+      <label style="font-size:0.8rem; color:var(--text-dim);">시작 칩 개수 설정</label>
+      <input type="number" id="init-chips" value="10" min="5" max="30">
+    </div>
+    <button class="btn" onclick="createRoom()">방 만들기</button>
+    
+    <hr style="border-color: var(--border-color); margin: 8px 0;">
+
+    <input type="text" id="join-code" placeholder="6자리 초대 코드 입력">
+    <button class="btn btn-secondary" onclick="joinRoom()">초대 코드로 입장</button>
+
+    <div id="room-info" class="hidden-element" style="text-align: center; margin-top: 10px;">
+      <p style="font-size:0.85rem;">내 방 코드: <b id="display-code" style="color:var(--accent-gold); font-size:1.2rem;">-</b></p>
+      <p id="waiting-msg" style="color:var(--accent-gold); font-size:0.8rem; margin-top:4px;">상대방 접속 대기 중...</p>
+    </div>
+  </div>
+
+  <!-- 인게임 화면 -->
+  <div id="game-view" class="card-panel hidden-element" style="display:flex; flex-direction:column; gap:12px;">
+    
+    <div class="status-bar">
+      <div>한계숫자: <span id="limit-num" class="limit-badge">?</span></div>
+      <div>팟(Pot): <span id="pot-chips" class="pot-info">0</span> 칩</div>
+    </div>
+
+    <!-- 상대 플레이어 영역 -->
+    <div id="opp-section" class="player-section">
+      <div style="display:flex; justify-content:space-between;">
+        <span id="opp-name">상대 (P2)</span>
+        <span>칩: <span id="opp-chips" class="chip-count">10</span></span>
+      </div>
+      <div id="opp-cards" class="cards-row"></div>
+      <div style="font-size:0.8rem; color:var(--text-dim);">카드 합: <span id="opp-sum">?</span></div>
+    </div>
+
+    <!-- 내 영역 -->
+    <div id="my-section" class="player-section active">
+      <div style="display:flex; justify-content:space-between;">
+        <span>나 <b id="my-role-tag" style="color:var(--accent-gold);"></b></span>
+        <span>칩: <span id="my-chips" class="chip-count">10</span></span>
+      </div>
+      <div id="my-cards" class="cards-row"></div>
+      <div style="font-size:0.8rem; color:var(--text-dim);">카드 합: <span id="my-sum">0</span></div>
+    </div>
+
+    <!-- 턴 및 안내문 -->
+    <div id="turn-indicator" style="text-align:center; font-weight:bold; color:var(--accent-gold-bright); font-size:0.9rem;">
+      상대방을 기다리는 중...
+    </div>
+
+    <!-- 액션 버튼 영역 -->
+    <div id="action-panel" class="actions-panel hidden-element"></div>
+
+    <!-- 게임 로그 -->
+    <div id="game-log"></div>
+  </div>
+</div>
+
+<script>
+  let peer = null;
+  let conn = null;
+  let isHost = false;
+  let myRole = ''; // 'P1' or 'P2'
+
+  let gameState = {
+    limit: 0,
+    pot: 0,
+    deck: [],
+    p1: { chips: 10, cards: [], openIndex: -1, state: 'WAIT', bet: 0 },
+    p2: { chips: 10, cards: [], openIndex: -1, state: 'WAIT', bet: 0 },
+    turn: 'P1',
+    phase: 'INIT', // INIT -> OPEN_SELECT -> BET1 -> HIT_STAY -> BET2 -> RESULT
+    currentBet: 0
+  };
+
+  const BASE_DECK = [
+    7,
+    6,6,
+    5,5,5,
+    4,4,4,4,
+    3,3,3,3,3,
+    2,2,2,2,2,2,
+    1,1,1,1,1,1,1,
+    -1,-1,-1,-1,-1,-1,-1,-1
+  ];
+
+  window.onload = () => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const roomParam = urlParams.get('room');
+    if (roomParam) {
+      document.getElementById('join-code').value = roomParam;
+    }
+  };
+
+  function log(msg) {
+    const logBox = document.getElementById('game-log');
+    logBox.innerHTML += `<div>• ${msg}</div>`;
+    logBox.scrollTop = logBox.scrollHeight;
+  }
+
+  // 네트워크 로그 및 상태 전송
+  function sendState() {
+    if (conn) conn.send({ type: 'STATE_UPDATE', state: gameState });
+    renderUI();
+  }
+
+  function sendLog(msg) {
+    log(msg);
+    if (isHost && conn) {
+      conn.send({ type: 'LOG', msg: msg });
+    }
+  }
+
+  // 방 생성
+  function createRoom() {
+    isHost = true;
+    myRole = 'P1';
+    const code = Math.random().toString(36).substring(2, 8).toUpperCase();
+    
+    peer = new Peer('htp-' + code);
+    
+    peer.on('open', () => {
+      document.getElementById('room-info').classList.remove('hidden-element');
+      document.getElementById('display-code').innerText = code;
+      log(`방이 생성되었습니다. 코드: ${code}`);
+    });
+
+    peer.on('connection', (c) => {
+      conn = c;
+      setupConnection();
+      document.getElementById('waiting-msg').innerText = "상대방 접속 완료! 게임을 시작합니다.";
+      setTimeout(initGame, 1000);
+    });
+
+    peer.on('error', (err) => {
+      alert("방 생성 실패. 다른 번호로 시도해보세요.");
+    });
+  }
+
+  // 방 입장
+  function joinRoom() {
+    isHost = false;
+    myRole = 'P2';
+    const code = document.getElementById('join-code').value.trim().toUpperCase();
+    if (!code) return alert("코드를 입력하세요.");
+
+    peer = new Peer();
+    peer.on('open', () => {
+      conn = peer.connect('htp-' + code);
+      setupConnection();
+    });
+
+    peer.on('error', (err) => {
+      alert("방 입장에 실패했습니다. 코드를 확인해주세요.");
+    });
+  }
+
+  function setupConnection() {
+    conn.on('open', () => {
+      document.getElementById('lobby-view').classList.add('hidden-element');
+      document.getElementById('game-view').classList.remove('hidden-element');
+      document.getElementById('my-role-tag').innerText = `(${myRole})`;
+      document.getElementById('opp-name').innerText = `상대 (${myRole === 'P1' ? 'P2' : 'P1'})`;
+      log("게임 서버에 연결되었습니다.");
+    });
+
+    conn.on('data', (data) => {
+      handleNetworkData(data);
+    });
+  }
+
+  // 네트워크 수신 처리 (호스트 중심으로 연산 통합)
+  function handleNetworkData(data) {
+    if (data.type === 'STATE_UPDATE') {
+      gameState = data.state;
+      renderUI();
+    } else if (data.type === 'LOG') {
+      log(data.msg);
+    } else if (isHost) {
+      // 호스트만 클라이언트 요청을 받아 상태 변화를 처리함
+      if (data.type === 'OPEN_SELECT') {
+        gameState[data.role.toLowerCase()].openIndex = data.idx;
+        sendLog(`${data.role}님이 공개 카드를 선택했습니다.`);
+        checkOpenPhaseDone();
+      } else if (data.type === 'ACTION') {
+        processAction(data.role, data.action);
+      }
+    }
+  }
+
+  // 새 라운드 시작 (기본 앤티 1칩 자동 팟 입력 반영)
+  function initGame() {
+    if (!isHost) return;
+    
+    const initChips = gameState.p1.chips > 0 && gameState.p2.chips > 0 
+      ? gameState.p1.chips 
+      : (parseInt(document.getElementById('init-chips').value) || 10);
+    
+    const p2Chips = gameState.p2.chips > 0 ? gameState.p2.chips : initChips;
+
+    // 칩 부족 체크 (게임 오버)
+    if (initChips <= 0 || p2Chips <= 0) {
+      const winner = initChips > 0 ? 'P1' : 'P2';
+      sendLog(`🏆 최종 승리: ${winner}! 게임이 모두 끝났습니다.`);
+      return;
+    }
+
+    let shuffled = [...BASE_DECK].sort(() => Math.random() - 0.5);
+    const limit = Math.floor(Math.random() * 8) + 5; // 한계숫자 5~12
+
+    // 기본 앤티 1칩씩 차감
+    gameState = {
+      limit: limit,
+      pot: 2,
+      deck: shuffled,
+      p1: { chips: initChips - 1, cards: [shuffled.pop(), shuffled.pop(), shuffled.pop()], openIndex: -1, state: 'WAIT', bet: 0 },
+      p2: { chips: p2Chips - 1, cards: [shuffled.pop(), shuffled.pop(), shuffled.pop()], openIndex: -1, state: 'WAIT', bet: 0 },
+      turn: 'P1',
+      phase: 'OPEN_SELECT',
+      currentBet: 0
+    };
+
+    sendLog(`--- 새 라운드 시작 (한계숫자: ${limit}, 앤티: 1칩) ---`);
+    sendState();
+  }
+
+  // 카드 1장 공개 선택
+  function selectOpenCard(idx) {
+    if (isHost) {
+      gameState.p1.openIndex = idx;
+      sendLog(`P1님이 공개할 카드를 선택했습니다.`);
+      checkOpenPhaseDone();
+    } else {
+      conn.send({ type: 'OPEN_SELECT', role: 'P2', idx: idx });
+    }
+  }
+
+  function checkOpenPhaseDone() {
+    if (gameState.p1.openIndex !== -1 && gameState.p2.openIndex !== -1) {
+      gameState.phase = 'BET1';
+      gameState.turn = 'P1';
+      sendLog("1차 베팅 단계가 시작되었습니다.");
+    }
+    sendState();
+  }
+
+  // 액션 버튼 누름 처리
+  function handleAction(action) {
+    if (isHost) {
+      processAction(myRole, action);
+    } else {
+      conn.send({ type: 'ACTION', role: myRole, action: action });
+    }
+  }
+
+  // 호스트 전용 중앙 액션 로직
+  function processAction(role, action) {
+    const actorKey = role.toLowerCase();
+    const oppKey = role === 'P1' ? 'p2' : 'p1';
+    
+    const actor = gameState[actorKey];
+    const opp = gameState[oppKey];
+
+    if (action === 'FOLD') {
+      sendLog(`${role} Fold. 라운드가 종료됩니다.`);
+      opp.chips += gameState.pot;
+      gameState.pot = 0;
+      gameState.phase = 'RESULT';
+      sendState();
+      return;
+    }
+
+    if (gameState.phase === 'BET1' || gameState.phase === 'BET2') {
+      if (action === 'CALL') {
+        const diff = gameState.currentBet - actor.bet;
+        actor.chips -= diff;
+        actor.bet += diff;
+        gameState.pot += diff;
+        sendLog(`${role} Call (${diff} 칩 차감).`);
+
+        if (gameState.phase === 'BET1') {
+          gameState.phase = 'HIT_STAY';
+          gameState.turn = 'P1';
+          sendLog("히트 / 스테이 단계 시작.");
+        } else {
+          evaluateWinner();
+          return;
+        }
+      } else if (action === 'RAISE') {
+        const raiseAmt = 1;
+        const diff = (gameState.currentBet - actor.bet) + raiseAmt;
+        actor.chips -= diff;
+        actor.bet += diff;
+        gameState.pot += diff;
+        gameState.currentBet += raiseAmt;
+        sendLog(`${role} Raise 1 (누적 팟: ${gameState.pot})`);
+        switchTurn();
+      }
+    } else if (gameState.phase === 'HIT_STAY') {
+      if (action === 'HIT') {
+        const newCard = gameState.deck.pop();
+        actor.cards.push(newCard);
+        sendLog(`${role} Hit! 카드를 1장 뽑았습니다.`);
+        
+        const sum = actor.cards.reduce((a, b) => a + b, 0);
+        if (sum > gameState.limit) {
+          sendLog(`${role} Bust! (합: ${sum} > 한계숫자 ${gameState.limit})`);
+          actor.state = 'STAY';
+        }
+        switchTurn();
+      } else if (action === 'STAY') {
+        actor.state = 'STAY';
+        sendLog(`${role} Stay.`);
+        
+        if (gameState.p1.state === 'STAY' && gameState.p2.state === 'STAY') {
+          gameState.phase = 'BET2';
+          gameState.currentBet = 0;
+          gameState.p1.bet = 0;
+          gameState.p2.bet = 0;
+          gameState.turn = 'P1';
+          sendLog("최종 2차 베팅 단계 시작.");
+        } else {
+          switchTurn();
+        }
+      }
+    }
+
+    sendState();
+  }
+
+  function switchTurn() {
+    gameState.turn = gameState.turn === 'P1' ? 'P2' : 'P1';
+  }
+
+  // 승자 판정
+  function evaluateWinner() {
+    gameState.phase = 'RESULT';
+    const p1Sum = gameState.p1.cards.reduce((a, b) => a + b, 0);
+    const p2Sum = gameState.p2.cards.reduce((a, b) => a + b, 0);
+
+    const p1Bust = p1Sum > gameState.limit;
+    const p2Bust = p2Sum > gameState.limit;
+
+    sendLog(`[결과 공개] P1: ${p1Sum} / P2: ${p2Sum}`);
+
+    let winner = null;
+    if (p1Bust && p2Bust) {
+      sendLog("양쪽 모두 Bust! 팟 칩을 1/2씩 나누어 가집니다.");
+      gameState.p1.chips += Math.floor(gameState.pot / 2);
+      gameState.p2.chips += Math.floor(gameState.pot / 2);
+    } else if (p1Bust) {
+      winner = 'P2';
+    } else if (p2Bust) {
+      winner = 'P1';
+    } else {
+      if (p1Sum > p2Sum) winner = 'P1';
+      else if (p2Sum > p1Sum) winner = 'P2';
+      else winner = 'DRAW';
+    }
+
+    if (winner === 'P1') {
+      sendLog("🎉 P1 승리! 팟 획득.");
+      gameState.p1.chips += gameState.pot;
+    } else if (winner === 'P2') {
+      sendLog("🎉 P2 승리! 팟 획득.");
+      gameState.p2.chips += gameState.pot;
+    } else if (winner === 'DRAW') {
+      sendLog("무승부! 칩 반분.");
+      gameState.p1.chips += Math.floor(gameState.pot / 2);
+      gameState.p2.chips += Math.floor(gameState.pot / 2);
+    }
+
+    gameState.pot = 0;
+    sendState();
+  }
+
+  // UI 렌더링
+  function renderUI() {
+    document.getElementById('limit-num').innerText = gameState.limit || '?';
+    document.getElementById('pot-chips').innerText = gameState.pot;
+
+    const myData = myRole === 'P1' ? gameState.p1 : gameState.p2;
+    const oppData = myRole === 'P1' ? gameState.p2 : gameState.p1;
+
+    document.getElementById('my-chips').innerText = myData.chips;
+    document.getElementById('opp-chips').innerText = oppData.chips;
+
+    // 내 카드 렌더링
+    const myCardsContainer = document.getElementById('my-cards');
+    myCardsContainer.innerHTML = '';
+    let mySum = 0;
+
+    myData.cards.forEach((val, idx) => {
+      mySum += val;
+      const el = document.createElement('div');
+      el.className = 'p-card';
+      el.innerText = val;
+      
+      if (gameState.phase === 'OPEN_SELECT' && myData.openIndex === -1) {
+        el.classList.add('selectable');
+        el.onclick = () => selectOpenCard(idx);
+      } else if (idx === myData.openIndex) {
+        el.style.borderColor = 'var(--accent-gold)';
+      }
+      myCardsContainer.appendChild(el);
+    });
+    document.getElementById('my-sum').innerText = mySum;
+
+    // 상대 카드 렌더링
+    const oppCardsContainer = document.getElementById('opp-cards');
+    oppCardsContainer.innerHTML = '';
+    let knownSum = 0;
+
+    oppData.cards.forEach((val, idx) => {
+      const el = document.createElement('div');
+      el.className = 'p-card';
+
+      if (idx === oppData.openIndex || gameState.phase === 'RESULT') {
+        el.innerText = val;
+        knownSum += val;
+      } else {
+        el.classList.add('hidden');
+      }
+      oppCardsContainer.appendChild(el);
+    });
+
+    document.getElementById('opp-sum').innerText = gameState.phase === 'RESULT' 
+      ? oppData.cards.reduce((a,b)=>a+b, 0) 
+      : `${knownSum} + ?`;
+
+    // 액션 및 안내 렌더링
+    const actionPanel = document.getElementById('action-panel');
+    const turnIndicator = document.getElementById('turn-indicator');
+    
+    actionPanel.innerHTML = '';
+    actionPanel.classList.add('hidden-element');
+
+    if (gameState.phase === 'OPEN_SELECT') {
+      if (myData.openIndex === -1) {
+        turnIndicator.innerText = "공개할 카드를 클릭하여 선택하세요!";
+      } else {
+        turnIndicator.innerText = "상대방의 공개 카드 선택을 기다리는 중...";
+      }
+    } else if (gameState.phase === 'RESULT') {
+      turnIndicator.innerText = "라운드가 종료되었습니다!";
+      if (isHost) {
+        actionPanel.classList.remove('hidden-element');
+        actionPanel.innerHTML = `<button class="btn" onclick="initGame()">다음 라운드 시작</button>`;
+      }
+    } else {
+      const isMyTurn = gameState.turn === myRole;
+      turnIndicator.innerText = isMyTurn ? "당신의 턴입니다!" : "상대방 턴 진행 중...";
+
+      if (isMyTurn) {
+        actionPanel.classList.remove('hidden-element');
+
+        if (gameState.phase === 'BET1' || gameState.phase === 'BET2') {
+          actionPanel.innerHTML = `
+            <button class="btn" onclick="handleAction('CALL')">콜 (Call)</button>
+            <button class="btn btn-secondary" onclick="handleAction('RAISE')">레이즈 (+1)</button>
+            <button class="btn btn-secondary" style="color:var(--danger)" onclick="handleAction('FOLD')">폴드 (Fold)</button>
+          `;
+        } else if (gameState.phase === 'HIT_STAY') {
+          actionPanel.innerHTML = `
+            <button class="btn" onclick="handleAction('HIT')">히트 (Hit)</button>
+            <button class="btn btn-secondary" onclick="handleAction('STAY')">스테이 (Stay)</button>
+          `;
+        }
+      }
+    }
+  }
+</script>
+</body>
+</html>
