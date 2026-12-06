@@ -180,7 +180,6 @@
 </div>
 
 <script>
-  // 캐릭터 이미지 파일 매핑 (동일 폴더 내 이미지 파일명 사용)
   const CHAR_IMAGES = {
     '하치와레': './하치와레_1.png',
     '랏코': './랏코_1.png',
@@ -203,7 +202,9 @@
     players: [],
     turnIndex: 0,
     phase: 'INIT',
-    currentBet: 0
+    currentBet: 0,
+    lastAggressorIdx: -1, // 베팅 라운드 기준점 (마지막으로 레이즈한 사람)
+    actedCount: 0         // 현재 베팅 단계에서 액션을 취한 횟수
   };
 
   const BASE_DECK = [7, 6,6, 5,5,5, 4,4,4,4, 3,3,3,3,3, 2,2,2,2,2,2, 1,1,1,1,1,1,1, -1,-1,-1,-1,-1,-1,-1,-1];
@@ -330,17 +331,19 @@
     const limit = Math.floor(Math.random() * 8) + 5;
 
     gameState.limit = limit;
-    gameState.pot = gameState.players.length; // 기본 앤티 1칩씩 차감
+    gameState.pot = gameState.players.length; // 기본 앤티 1칩씩
     gameState.deck = shuffled;
     gameState.phase = 'OPEN_SELECT';
     gameState.turnIndex = 0;
     gameState.currentBet = 0;
+    gameState.lastAggressorIdx = -1;
+    gameState.actedCount = 0;
 
     gameState.players.forEach(p => {
       p.chips -= 1;
       p.cards = [shuffled.pop(), shuffled.pop(), shuffled.pop()];
       p.openIndex = -1;
-      p.state = 'WAIT';
+      p.state = 'PLAYING';
       p.bet = 0;
     });
 
@@ -362,6 +365,10 @@
     if (gameState.players.every(p => p.openIndex !== -1)) {
       gameState.phase = 'BET1';
       gameState.turnIndex = 0;
+      gameState.currentBet = 0;
+      gameState.lastAggressorIdx = 0;
+      gameState.actedCount = 0;
+      gameState.players.forEach(p => p.bet = 0);
       broadcastLog("모두 공개 카드를 선택했습니다. 1차 베팅 시작!");
     }
     broadcastState();
@@ -380,8 +387,11 @@
   }
 
   function processAction(role, action, amount) {
-    const actor = gameState.players.find(p => p.id === role);
-    if (!actor) return;
+    const actorIdx = gameState.players.findIndex(p => p.id === role);
+    const actor = gameState.players[actorIdx];
+    if (!actor || gameState.turnIndex !== actorIdx) return;
+
+    gameState.actedCount++;
 
     if (action === 'FOLD') {
       actor.state = 'FOLDED';
@@ -401,7 +411,10 @@
       actor.bet += actual;
       gameState.pot += actual;
       gameState.currentBet = actor.bet;
-      broadcastLog(`${actor.id} ${actual} 칩 Raise!`);
+      
+      // 레이즈 시 턴 돌림 기준점을 본인으로 갱신
+      gameState.lastAggressorIdx = actorIdx;
+      broadcastLog(`${actor.id} ${actual} 칩 Raise! (현재 베팅금액: ${gameState.currentBet})`);
     } else if (action === 'HIT') {
       const newCard = gameState.deck.pop();
       actor.cards.push(newCard);
@@ -428,22 +441,57 @@
       return;
     }
 
-    let nextIdx = (gameState.turnIndex + 1) % gameState.players.length;
-    let count = 0;
-    while (gameState.players[nextIdx].state === 'FOLDED' || (gameState.phase === 'HIT_STAY' && gameState.players[nextIdx].state === 'STAY')) {
-      nextIdx = (nextIdx + 1) % gameState.players.length;
-      count++;
-      if (count > 10) break;
-    }
-    gameState.turnIndex = nextIdx;
+    // 1. BET1 또는 BET2 단계 베팅 완료 조건 검사
+    if (gameState.phase === 'BET1' || gameState.phase === 'BET2') {
+      const playingSurvivors = gameState.players.filter(p => p.state !== 'FOLDED');
+      
+      // 베팅액 일치 여부 체크 (칩 부족 올인자 고려)
+      const isBetsMatched = playingSurvivors.every(p => p.bet === gameState.currentBet || p.chips === 0);
 
-    if (gameState.phase === 'HIT_STAY' && gameState.players.every(p => p.state === 'STAY' || p.state === 'FOLDED')) {
-      gameState.phase = 'BET2';
-      gameState.currentBet = 0;
-      gameState.players.forEach(p => p.bet = 0);
-      gameState.turnIndex = 0;
-      broadcastLog("2차 최종 베팅 단계가 시작되었습니다.");
+      // 모든 활성 플레이어가 최소 1번 이상 액션을 완료했고 베팅액이 맞춰진 경우 단계 전환
+      if (gameState.actedCount >= playingSurvivors.length && isBetsMatched) {
+        if (gameState.phase === 'BET1') {
+          gameState.phase = 'HIT_STAY';
+          gameState.turnIndex = 0;
+          gameState.players.forEach(p => {
+            if (p.state !== 'FOLDED') p.state = 'PLAYING';
+          });
+          broadcastLog("--- 1차 베팅 종료. 히트 / 스테이 단계 시작 ---");
+        } else {
+          evaluateWinner();
+        }
+        return;
+      }
     }
+
+    // 2. HIT_STAY 단계 종료 조건 검사
+    if (gameState.phase === 'HIT_STAY') {
+      if (gameState.players.every(p => p.state === 'STAY' || p.state === 'FOLDED')) {
+        gameState.phase = 'BET2';
+        gameState.currentBet = 0;
+        gameState.lastAggressorIdx = 0;
+        gameState.actedCount = 0;
+        gameState.players.forEach(p => p.bet = 0);
+        gameState.turnIndex = 0;
+        broadcastLog("--- 히트/스테이 완료. 2차 최종 베팅 시작 ---");
+        return;
+      }
+    }
+
+    // 다음 순번 탐색 (Fold된 자 및 HIT_STAY에서 Stay한 자 건너뜀)
+    let nextIdx = (gameState.turnIndex + 1) % gameState.players.length;
+    let loopCount = 0;
+
+    while (
+      gameState.players[nextIdx].state === 'FOLDED' || 
+      (gameState.phase === 'HIT_STAY' && gameState.players[nextIdx].state === 'STAY')
+    ) {
+      nextIdx = (nextIdx + 1) % gameState.players.length;
+      loopCount++;
+      if (loopCount > 10) break;
+    }
+
+    gameState.turnIndex = nextIdx;
   }
 
   function evaluateWinner() {
